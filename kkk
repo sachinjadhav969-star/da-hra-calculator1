@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Maharashtra DA + HRA Calculator</title>
+  <style>
+    :root { --bg:#fff; --card:#fff; --border:#e5e7eb; --muted:#6b7280; --accent:#10b981; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+    body { margin:0; background:var(--bg); color:#111; }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 16px; }
+    header { display:flex; gap:8px; justify-content: space-between; align-items:center; margin: 8px 0 16px; }
+    h1 { font-size: 22px; margin:0; font-weight: 700; }
+    .btn { padding:8px 12px; border:1px solid var(--border); background:#fff; border-radius:10px; cursor:pointer; }
+    .btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+    .grid { display:grid; gap:16px; grid-template-columns: 1fr; }
+    .card { border:1px solid var(--border); border-radius:12px; padding:16px; background:var(--card); }
+    .row { display:flex; justify-content:space-between; gap:12px; padding:8px; border-radius:8px; }
+    .row.hl { background:#ecfdf5; }
+    .label { font-weight:600; }
+    .sub { color:var(--muted); font-size:12px; }
+    input, select { width:100%; padding: 8px; border:1px solid var(--border); border-radius:8px; }
+    .two { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .three { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+    .muted { font-size:12px; color:var(--muted); }
+    .note { background:#f6f6f6; padding:8px; border-radius:8px; font-size:13px; margin-top:8px; }
+    @media (min-width: 900px) { .grid { grid-template-columns: 1fr 1fr; } }
+    @media print { .noprint { display:none !important; } }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Maharashtra State Employees – DA Increase Calculator</h1>
+    <div class="noprint" style="display:flex; gap:8px;">
+      <button class="btn" id="reset">Reset</button>
+      <button class="btn" id="print">Print / Save PDF</button>
+      <button class="btn primary" id="csv">Download CSV</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- Inputs -->
+    <section class="card">
+      <h2 style="margin-top:0">Inputs</h2>
+
+      <!-- Pay source -->
+      <div style="margin-bottom:12px">
+        <div class="label">Basic Pay Source</div>
+        <label><input type="radio" name="paymode" value="manual" checked/> Enter manually</label>
+        &nbsp;&nbsp;
+        <label><input type="radio" name="paymode" value="level6"/> Level-6 lookup</label>
+
+        <div id="manualBox" style="margin-top:8px">
+          <div>Basic Pay (₹)</div>
+          <input id="basic" type="number" inputmode="numeric" placeholder="e.g., 35400" value="35400"/>
+        </div>
+
+        <div id="level6Box" style="display:none; margin-top:8px">
+          <div>Pick Level-6 Cell (fills Basic)</div>
+          <select id="level6">
+            <option value="">Select a cell</option>
+          </select>
+          <div class="muted">Helper only. Verify Basic as per GR / pay bill.</div>
+        </div>
+      </div>
+
+      <!-- DA -->
+      <div style="margin-bottom:12px">
+        <div class="two">
+          <div>
+            <div class="label">Current DA (%)</div>
+            <input id="currentDA" type="number" step="0.5" value="42" />
+          </div>
+          <div>
+            <div class="label">Revised DA (%)</div>
+            <input id="revisedDA" type="number" step="0.5" value="46" />
+          </div>
+        </div>
+      </div>
+
+      <hr/>
+
+      <!-- HRA Modes -->
+      <div style="margin-top:12px">
+        <div class="label" style="margin-bottom:6px">HRA Source</div>
+        <div class="two">
+          <label><input type="radio" name="hramode" value="fixed10" checked/> Fixed 10% (locked)</label>
+          <label><input type="radio" name="hramode" value="preset"/> Preset 8/16/24%</label>
+          <label><input type="radio" name="hramode" value="city"/> By City Class</label>
+          <label><input type="radio" name="hramode" value="custom"/> Custom %</label>
+        </div>
+
+        <div id="presetBox" class="noprint" style="display:none; margin-top:8px; gap:8px;">
+          <button class="btn" data-preset="8">8%</button>
+          <button class="btn" data-preset="16">16%</button>
+          <button class="btn" data-preset="24">24%</button>
+        </div>
+
+        <div id="cityBox" style="display:none; margin-top:8px;">
+          <div class="two">
+            <div>
+              <div>City Class</div>
+              <select id="cityClass">
+                <option value="X">X (Metro)</option>
+                <option value="Y">Y</option>
+                <option value="Z" selected>Z</option>
+              </select>
+            </div>
+            <div class="note">Default rates X/Y/Z = <span id="rateX">30</span>% / <span id="rateY">20</span>% / <span id="rateZ">10</span>%.
+              Adjust below if different.</div>
+          </div>
+          <div class="three" style="margin-top:8px">
+            <div><div>X Rate (%)</div><input id="rateXIn" type="number" value="30"></div>
+            <div><div>Y Rate (%)</div><input id="rateYIn" type="number" value="20"></div>
+            <div><div>Z Rate (%)</div><input id="rateZIn" type="number" value="10"></div>
+          </div>
+        </div>
+
+        <div id="customBox" style="display:none; margin-top:8px">
+          <div>HRA %</div>
+          <input id="customHra" type="number" value="10"/>
+        </div>
+
+        <div class="note">
+          Assumption: HRA is computed on <b>Basic Pay only</b> and is unaffected by DA changes. Use <b>Fixed 10%</b> to lock it.
+        </div>
+      </div>
+
+      <!-- Arrears -->
+      <div style="margin-top:12px">
+        <div>Arrear Months (optional)</div>
+        <input id="months" type="number" inputmode="numeric" value="0" />
+      </div>
+    </section>
+
+    <!-- Results -->
+    <section class="card">
+      <h2 style="margin-top:0">Results</h2>
+      <div id="rows"></div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:16px">
+    <h2 style="margin-top:0">Formulae (for reference)</h2>
+    <p><b>DA Amount</b> = Basic × (DA% ÷ 100)</p>
+    <p><b>DA Increase</b> = Basic × ((Revised DA% − Current DA%) ÷ 100)</p>
+    <p><b>HRA Amount</b> = Basic × (HRA% ÷ 100)</p>
+    <p><b>Gross Pay (assumed)</b> = Basic + DA Amount + HRA Amount</p>
+  </section>
+</div>
+
+<script>
+  // ----- helpers -----
+  const LEVEL6 = [35400,36500,37600,38700,39900,41100,42300,43600,44900,46200,47600,49000,50500,52000,53600];
+  const ru = n => isFinite(n) ? n.toLocaleString("en-IN", { style:"currency", currency:"INR", maximumFractionDigits: 0 }) : "—";
+  const pct = n => `${(+n).toFixed(2)}%`;
+  const clamp = (n, min, max) => Math.min(Math.max(+n||0, min), max);
+
+  function compute(basic, currentDA, revisedDA, hraPct, months) {
+    const b = clamp(basic, 0, 10_000_000);
+    const cDA = clamp(currentDA, 0, 300);
+    const rDA = clamp(revisedDA, 0, 300);
+    const hPct = clamp(hraPct, 0, 100);
+    const m = clamp(months, 0, 60);
+
+    const daCur = (b * cDA) / 100;
+    const daRev = (b * rDA) / 100;
+    const inc = daRev - daCur;
+    const hra = (b * hPct) / 100; // on Basic only
+    const grossBefore = b + daCur + hra;
+    const grossAfter = b + daRev + hra;
+    const arrears = inc * m;
+    return { b, cDA, rDA, hPct, m, daCur, daRev, inc, hra, grossBefore, grossAfter, arrears };
+  }
+
+  // ----- UI wiring -----
+  const els = {
+    basic: document.getElementById("basic"),
+    currentDA: document.getElementById("currentDA"),
+    revisedDA: document.getElementById("revisedDA"),
+    months: document.getElementById("months"),
+    reset: document.getElementById("reset"),
+    print: document.getElementById("print"),
+    csv: document.getElementById("csv"),
+    rows: document.getElementById("rows"),
+    level6: document.getElementById("level6"),
+    rateX: document.getElementById("rateX"),
+    rateY: document.getElementById("rateY"),
+    rateZ: document.getElementById("rateZ"),
+    rateXIn: document.getElementById("rateXIn"),
+    rateYIn: document.getElementById("rateYIn"),
+    rateZIn: document.getElementById("rateZIn"),
+    cityClass: document.getElementById("cityClass"),
+    customHra: document.getElementById("customHra"),
+    manualBox: document.getElementById("manualBox"),
+    level6Box: document.getElementById("level6Box"),
+    presetBox: document.getElementById("presetBox"),
+    cityBox: document.getElementById("cityBox"),
+    customBox: document.getElementById("customBox"),
+  };
+
+  LEVEL6.forEach(v => {
+    const o = document.createElement("option");
+    o.value = String(v);
+    o.textContent = v.toLocaleString("en-IN");
+    els.level6.appendChild(o);
+  });
+
+  // HRA mode handling
+  let hraMode = "fixed10";
+  let hraPreset = 10;
+  let cityRates = { X: 30, Y: 20, Z: 10 };
+
+  function getHraPct() {
+    if (hraMode === "fixed10") return 10;
+    if (hraMode === "preset") return hraPreset;
+    if (hraMode === "city") return cityRates[els.cityClass.value];
+    return +els.customHra.value || 10;
+  }
+
+  document.querySelectorAll("input[name=paymode]").forEach(r => {
+    r.addEventListener("change", e => {
+      if (e.target.value === "manual") {
+        els.manualBox.style.display = "";
+        els.level6Box.style.display = "none";
+      } else {
+        els.manualBox.style.display = "none";
+        els.level6Box.style.display = "";
+      }
+    });
+  });
+
+  els.level6.addEventListener("change", () => {
+    if (els.level6.value) els.basic.value = els.level6.value;
+    render();
+  });
+
+  document.querySelectorAll("input[name=hramode]").forEach(r => {
+    r.addEventListener("change", e => {
+      hraMode = e.target.value;
+      els.presetBox.style.display = hraMode === "preset" ? "" : "none";
+      els.cityBox.style.display = hraMode === "city" ? "" : "none";
+      els.customBox.style.display = hraMode === "custom" ? "" : "none";
+      render();
+    });
+  });
+
+  els.presetBox.querySelectorAll("button[data-preset]").forEach(b => {
+    b.addEventListener("click", () => { hraPreset = +b.dataset.preset; render(); });
+  });
+
+  ["rateXIn","rateYIn","rateZIn"].forEach(id => {
+    els[id].addEventListener("input", () => {
+      cityRates = { X:+els.rateXIn.value||0, Y:+els.rateYIn.value||0, Z:+els.rateZIn.value||0 };
+      els.rateX.textContent = cityRates.X;
+      els.rateY.textContent = cityRates.Y;
+      els.rateZ.textContent = cityRates.Z;
+      render();
+    });
+  });
+
+  ["basic","currentDA","revisedDA","months","customHra","cityClass"].forEach(id => {
+    els[id]?.addEventListener("input", render);
+    els[id]?.addEventListener("change", render);
+  });
+
+  // Buttons
+  els.reset.addEventListener("click", () => {
+    document.querySelector("input[name=paymode][value=manual]").checked = true;
+    els.manualBox.style.display = "";
+    els.level6Box.style.display = "none";
+    els.basic.value = "35400";
+    els.currentDA.value = "42";
+    els.revisedDA.value = "46";
+    document.querySelector("input[name=hramode][value=fixed10]").checked = true;
+    hraMode = "fixed10"; hraPreset = 10; cityRates = {X:30,Y:20,Z:10};
+    els.cityClass.value = "Z"; els.rateXIn.value=30; els.rateYIn.value=20; els.rateZIn.value=10;
+    els.customHra.value = "10";
+    els.months.value = "0";
+    els.presetBox.style.display = "none"; els.cityBox.style.display = "none"; els.customBox.style.display="none";
+    render();
+  });
+
+  els.print.addEventListener("click", () => window.print());
+
+  els.csv.addEventListener("click", () => {
+    const out = currentOutputs();
+    const rows = [
+      ["Field","Value"],
+      ["Basic Pay", out.b],
+      ["Current DA %", out.cDA],
+      ["Current DA Amount", out.daCur],
+      ["Revised DA %", out.rDA],
+      ["Revised DA Amount", out.daRev],
+      ["DA Increase (per month)", out.inc],
+      ["Arrear Months", out.m],
+      ["Total DA Arrears", out.arrears],
+      ["HRA % (source)", out.hPct],
+      ["HRA Amount", out.hra],
+      ["Gross Before (Basic + DA + HRA)", out.grossBefore],
+      ["Gross After (Basic + DA + HRA)", out.grossAfter],
+      ["Net Monthly Increase (DA only)", out.inc],
+    ];
+    const csv = rows.map(r => r.map(c => typeof c === "number" ? String(c) : `"${String(c).replace(/"/g,'""')}"`).join(",")).join("\r\n");
+    const blob = new Blob([csv], { type:"text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "maharashtra_DA_HRA_calculator.csv"; a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  function currentOutputs() {
+    return compute(
+      +els.basic.value || 0,
+      +els.currentDA.value || 0,
+      +els.revisedDA.value || 0,
+      getHraPct(),
+      +els.months.value || 0
+    );
+  }
+
+  function render() {
+    const d = currentOutputs();
+    const R = els.rows;
+    R.innerHTML = "";
+    const add = (label, value, sub="", hl=false) => {
+      const div = document.createElement("div");
+      div.className = "row" + (hl ? " hl" : "");
+      div.innerHTML = `
+        <div><div class="label">${label}</div>${sub?`<div class="sub">${sub}</div>`:""}</div>
+        <div style="font-weight:700">${value}</div>`;
+      R.appendChild(div);
+    };
+    add("Current DA Amount", ru(d.daCur), pct(d.cDA));
+    add("Revised DA Amount", ru(d.daRev), pct(d.rDA));
+    add("DA Increase (per month)", ru(d.inc), "", true);
+    add(`HRA Amount (${pct(d.hPct)})`, ru(d.hra), `Source: ${hraMode}`);
+    add("Gross Before (Basic + DA + HRA)", ru(d.grossBefore));
+    add("Gross After (Basic + DA + HRA)", ru(d.grossAfter));
+    add("Net Monthly Increase (DA only)", ru(d.inc), "", true);
+    if (d.m > 0) add(`Total DA Arrears for ${d.m} month(s)`, ru(d.arrears), "", true);
+  }
+
+  // init
+  render();
+</script>
+</body>
+</html>
